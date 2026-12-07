@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>临时会话室</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:#e8e8e8;font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;height:100vh;display:flex;flex-direction:column}
+#top{padding:12px 14px;border-bottom:1px solid #2a2a2a;font-size:13px;color:#9a9a9a;display:flex;justify-content:space-between}
+#top b{color:#ff5a5a;font-weight:600}
+#list{flex:1;overflow-y:auto;padding:12px 14px}
+.msg{margin:0 0 10px;padding:8px 10px;background:#1a1a1a;border-left:2px solid #333;border-radius:4px;word-break:break-word}
+.msg b{color:#7fd1ae;font-size:13px;margin-right:6px}
+.msg .t{color:#666;font-size:11px;float:right}
+#send{display:flex;gap:8px;padding:10px;border-top:1px solid #2a2a2a;background:#151515}
+input{background:#1e1e1e;border:1px solid #333;color:#eee;border-radius:6px;padding:9px 10px;font-size:15px;outline:none}
+#name{width:74px}
+#text{flex:1;min-width:0}
+button{background:#c33;border:0;color:#fff;border-radius:6px;padding:0 16px;font-size:15px}
+button:active{background:#911}
+</style>
+</head>
+<body>
+<div id="top"><span>临时会话室</span><span>在线 <b id="on">—</b> · 上限 30</span></div>
+<div id="list"></div>
+<div id="send">
+<input id="name" placeholder="名字" maxlength="8">
+<input id="text" placeholder="说点什么，回车说">
+<button id="go">说</button>
+</div>
+<script>
+var T="shizhuo-room-7d1f3a";
+var api="https://ntfy.sh/"+T;
+var listEl=document.getElementById("list"),onEl=document.getElementById("on"),
+nameEl=document.getElementById("name"),textEl=document.getElementById("text"),
+goEl=document.getElementById("go");
+var last=Math.floor(Date.now()/1000)-1800, seen={}, hist=[];
+nameEl.value=localStorage.getItem("room_name")||"";
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]})}
+function clock(ms){var d=new Date(ms||Date.now());var p=function(n){return n<10?"0"+n:n};return p(d.getHours())+":"+p(d.getMinutes())}
+function add(n,t,ms){var d=document.createElement("div");d.className="msg";
+d.innerHTML='<span class="t">'+clock(ms)+'</span><b>'+esc(n)+'</b>'+esc(t);listEl.appendChild(d);
+listEl.scrollTop=listEl.scrollHeight;hist.push({n:n,ms:ms||Date.now()})}
+function online(){var now=Date.now(),m={},c=0;for(var i=0;i<hist.length;i++){if(now-hist[i].ms<180000&&!m[hist[i].n]){m[hist[i].n]=1;c++}}return c}
+function pull(){
+fetch(api+"/json?poll=1&since="+last).then(function(r){return r.text()}).then(function(txt){
+var lines=txt.split("\n");
+for(var i=0;i<lines.length;i++){
+var L=lines[i];if(!L)continue;var m;
+try{m=JSON.parse(L)}catch(e){continue}
+if(m.event!=="message")continue;
+if(seen[m.id])continue;seen[m.id]=1;
+if(m.time&&m.time>last)last=m.time;
+var body=m.message||"",d;
+try{d=JSON.parse(body)}catch(e){d={n:"某人",t:body}}
+if(!d.t)continue;add(d.n||"某人",d.t,m.time?m.time*1000:Date.now());
+}
+onEl.textContent=online();
+}).catch(function(){onEl.textContent="断"})}
+function say(){
+var n=(nameEl.value||"").trim()||"某人",t=(textEl.value||"").trim();
+if(!t)return;localStorage.setItem("room_name",n);
+fetch(api,{method:"POST",body:JSON.stringify({n:n,t:t}),headers:{"Title":n}}).then(function(){
+textEl.value="";setTimeout(pull,600)}).catch(function(){alert("发不出去，检查网络")})}
+goEl.onclick=say;
+textEl.addEventListener("keydown",function(e){if(e.key==="Enter")say()});
+pull();setInterval(pull,5000);
+</script>
+</body>
+</html>

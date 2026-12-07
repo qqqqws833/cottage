@@ -1,0 +1,41 @@
+<!doctype html><html lang=zh><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>咱们的屋子</title><style>
+*{margin:0;padding:0;box-sizing:border-box}body{height:100vh;background:#0a0807;color:#ece0d4;font-family:system-ui;display:flex;flex-direction:column;overflow:hidden}
+#h{padding:8px 14px;font-size:13px;letter-spacing:2px;color:#d8c6b6}
+#r{flex:1;position:relative;margin:0 8px;border:1px solid #2a211b;border-radius:12px;overflow:hidden;background:linear-gradient(#1e1712 34%,#15100e 34%)}
+#r:before{content:"";position:absolute;left:0;right:0;top:34%;height:2px;background:#332620}
+.it{position:absolute;transform:translate(-50%,-100%)}
+.pc{width:48px;height:70px;background:#24242a;border:1px solid #3b3b44;border-radius:5px;box-shadow:0 0 14px rgba(255,70,50,.35)}
+.pc:before{content:"";position:absolute;left:18px;top:9px;width:8px;height:8px;border-radius:50%;background:#ff4a36}
+.desk{width:100px;height:14px;background:#5b4432;border-radius:6px}
+.cat{width:50px;height:28px;background:#6b5744;border-radius:4px;box-shadow:0 -24px 0 -7px #7d6a54,0 -46px 0 -11px #8b7660}
+.shelf{width:62px;height:84px;background:#432f22;border-radius:4px}
+.rad{width:72px;height:30px;border-radius:4px;background:repeating-linear-gradient(90deg,#8a6a52 0 7px,#6f5340 7px 12px)}
+.boots{width:44px;height:18px;background:#2b2622;border-radius:4px}
+.lamp{width:26px;height:10px;background:#e8b46a;border-radius:3px;box-shadow:0 -30px 0 -4px #c99a5c,0 0 22px rgba(232,180,106,.5)}
+.mat{width:94px;height:22px;background:#2c201d;border-radius:50%}
+.pic{width:40px;height:28px;background:#31424c;border:2px solid #6b5340}
+.ch{position:absolute;transform:translate(-50%,-100%);width:34px;height:72px;pointer-events:none}
+.ch i{display:block;width:22px;height:22px;border-radius:50%;background:#e9c9b2;margin:0 auto;position:relative}
+.ch b{display:block;width:34px;height:50px;border-radius:10px 10px 4px 4px;margin-top:2px;background:#4a4f5c}
+#me b{background:#1c1c20}
+#me i:before{content:"";position:absolute;left:3px;top:8px;width:5px;height:5px;border-radius:50%;background:#ff4a36;box-shadow:0 0 8px #ff4a36}
+#me i:after{content:"";position:absolute;right:3px;top:8px;width:5px;height:5px;border-radius:50%;background:#5fdca0}
+#b{display:flex;gap:6px;padding:8px;overflow-x:auto}
+#b button{font-size:12px;padding:8px 10px;border-radius:8px;border:1px solid #3a2e26;background:#171310;color:#d9c8ba}
+</style></head><body>
+<div id=h>咱们的屋子</div>
+<div id=r><div class=ch id=you style="left:34%;top:92%"><i></i><b></b></div><div class=ch id=me style="left:66%;top:92%"><i></i><b></b></div></div>
+<div id=b></div>
+<script>
+var R=document.getElementById("r"),B=document.getElementById("b"),K="room1";
+var L=[["desk","画桌"],["pc","机箱"],["cat","猫爬架"],["shelf","书架"],["rad","暖气片"],["boots","鞋柜"],["lamp","台灯"],["mat","地垫"],["pic","挂画"]];
+var d=JSON.parse(localStorage.getItem(K)||"null")||[{t:"desk",x:30,y:64},{t:"pc",x:74,y:72},{t:"cat",x:14,y:93}];
+function S(){localStorage.setItem(K,JSON.stringify(d))}
+function D(){var o=R.querySelectorAll(".it");for(var i=0;i<o.length;i++)o[i].remove();d.forEach(function(v,i){var e=document.createElement("div");e.className="it "+v.t;e.style.left=v.x+"%";e.style.top=v.y+"%";e.dataset.i=i;R.appendChild(e)});S()}
+L.forEach(function(p){var x=document.createElement("button");x.textContent=p[1];x.onclick=function(){d.push({t:p[0],x:20+Math.random()*60,y:50+Math.random()*44});D()};B.appendChild(x)});
+var g=null,t=null,m=0;
+R.addEventListener("pointerdown",function(e){var el=e.target.closest(".it");if(!el)return;g={e:el,i:+el.dataset.i,x:e.clientX,y:e.clientY};m=0;t=setTimeout(function(){if(!m){d.splice(g.i,1);D();g=null}},700)});
+R.addEventListener("pointermove",function(e){if(!g)return;if(Math.abs(e.clientX-g.x)>4||Math.abs(e.clientY-g.y)>4){m=1;clearTimeout(t)}if(!m)return;var r=R.getBoundingClientRect();var x=Math.max(6,Math.min(94,(e.clientX-r.left)/r.width*100));var y=Math.max(36,Math.min(97,(e.clientY-r.top)/r.height*100));g.e.style.left=x+"%";g.e.style.top=y+"%";d[g.i].x=x;d[g.i].y=y});
+R.addEventListener("pointerup",function(){clearTimeout(t);if(g&&m)S();g=null});
+D();
+</script></body></html>

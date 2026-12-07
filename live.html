@@ -7,12 +7,15 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#111;color:#e8e8e8;font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;height:100vh;display:flex;flex-direction:column}
-#top{padding:12px 14px;border-bottom:1px solid #2a2a2a;font-size:13px;color:#9a9a9a;display:flex;justify-content:space-between}
-#top b{color:#ff5a5a;font-weight:600}
+#top{padding:10px 12px;border-bottom:1px solid #2a2a2a;font-size:13px;color:#9a9a9a}
+#row1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#room{color:#e8e8e8;font-weight:600}
+#tback{background:#1c1c1c;border:1px solid #2a2a2a;color:#9a9a9a;border-radius:6px;padding:4px 10px;font-size:12px}
 #list{flex:1;overflow-y:auto;padding:12px 14px}
 .msg{margin:0 0 10px;padding:8px 10px;background:#1a1a1a;border-left:2px solid #333;border-radius:4px;word-break:break-word}
 .msg b{color:#7fd1ae;font-size:13px;margin-right:6px}
 .msg .t{color:#666;font-size:11px;float:right}
+.dm{display:inline-block;margin-top:6px;padding:2px 9px;border:1px solid #5a2a2a;border-radius:10px;color:#ff6b6b;font-size:11px}
 #send{display:flex;gap:8px;padding:10px;border-top:1px solid #2a2a2a;background:#151515}
 input{background:#1e1e1e;border:1px solid #333;color:#eee;border-radius:6px;padding:9px 10px;font-size:15px;outline:none}
 #name{width:74px}
@@ -22,7 +25,9 @@ button:active{background:#911}
 </style>
 </head>
 <body>
-<div id="top"><span>临时会话室</span><span>在线 <b id="on">—</b> · 上限 30</span></div>
+<div id="top">
+<div id="row1"><span id="room">公共屋</span><span>在线 <b id="on" style="color:#ff5a5a">—</b> <span id="tback">回公共屋</span></span></div>
+</div>
 <div id="list"></div>
 <div id="send">
 <input id="name" placeholder="名字" maxlength="8">
@@ -30,19 +35,45 @@ button:active{background:#911}
 <button id="go">说</button>
 </div>
 <script>
-var T="shizhuo-room-7d1f3a";
-var api="https://ntfy.sh/"+T;
+var PUB="shizhuo-room-7d1f3a", HOST="https://ntfy.sh/";
 var listEl=document.getElementById("list"),onEl=document.getElementById("on"),
-nameEl=document.getElementById("name"),textEl=document.getElementById("text"),
-goEl=document.getElementById("go");
-var last=Math.floor(Date.now()/1000)-1800, seen={}, hist=[];
-nameEl.value=localStorage.getItem("room_name")||"";
+roomEl=document.getElementById("room"),nameEl=document.getElementById("name"),
+textEl=document.getElementById("text"),goEl=document.getElementById("go"),
+tback=document.getElementById("tback");
+function rnd(){var s="",c="abcdefghijkmnpqrstuvwxyz23456789";for(var i=0;i<8;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
+var myKey=localStorage.getItem("my_room_key");
+if(!myKey){myKey=rnd();localStorage.setItem("my_room_key",myKey)}
+var mode="pub",otherName="",api=HOST+PUB,last=0,seen={},hist=[];
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]})}
 function clock(ms){var d=new Date(ms||Date.now());var p=function(n){return n<10?"0"+n:n};return p(d.getHours())+":"+p(d.getMinutes())}
-function add(n,t,ms){var d=document.createElement("div");d.className="msg";
-d.innerHTML='<span class="t">'+clock(ms)+'</span><b>'+esc(n)+'</b>'+esc(t);listEl.appendChild(d);
-listEl.scrollTop=listEl.scrollHeight;hist.push({n:n,ms:ms||Date.now()})}
-function online(){var now=Date.now(),m={},c=0;for(var i=0;i<hist.length;i++){if(now-hist[i].ms<180000&&!m[hist[i].n]){m[hist[i].n]=1;c++}}return c}
+function reset(){
+last=Math.floor(Date.now()/1000)-1800;seen={};hist=[];
+listEl.innerHTML="";onEl.textContent="—";
+nameEl.value=localStorage.getItem("nm_"+api)||"";
+pull();
+}
+function goPub(){mode="pub";otherName="";api=HOST+PUB;roomEl.textContent="公共屋";tback.style.visibility="hidden";reset()}
+function goDM(ok,nm){
+mode="dm";otherName=nm||"某人";
+var a=[myKey,ok];a.sort();
+api=HOST+"sz-dm-"+a[0]+"-"+a[1];
+roomEl.textContent="与 "+otherName+" 私聊";
+tback.style.visibility="visible";
+reset();
+}
+function add(d,ms){
+var wrap=document.createElement("div");wrap.className="msg";
+wrap.innerHTML='<span class="t">'+clock(ms)+'</span><b>'+esc(d.n||"某人")+'</b>'+esc(d.t||"");
+if(mode==="pub"&&d.k&&d.k!==myKey){
+var b=document.createElement("div");b.className="dm";b.textContent="私聊";
+b.onclick=function(){goDM(d.k,d.n)};
+wrap.appendChild(b);
+}
+listEl.appendChild(wrap);
+listEl.scrollTop=listEl.scrollHeight;
+hist.push({n:d.n||"某人",ms:ms||Date.now()});
+}
+function online(){var now=Date.now(),m={},c=0;for(var i=0;i<hist.length;i++){if(now-hist[i].ms<300000&&!m[hist[i].n]){m[hist[i].n]=1;c++}}return c}
 function pull(){
 fetch(api+"/json?poll=1&since="+last).then(function(r){return r.text()}).then(function(txt){
 var lines=txt.split("\n");
@@ -54,18 +85,27 @@ if(seen[m.id])continue;seen[m.id]=1;
 if(m.time&&m.time>last)last=m.time;
 var body=m.message||"",d;
 try{d=JSON.parse(body)}catch(e){d={n:"某人",t:body}}
-if(!d.t)continue;add(d.n||"某人",d.t,m.time?m.time*1000:Date.now());
+if(!d.t)continue;
+add(d,m.time?m.time*1000:Date.now());
 }
 onEl.textContent=online();
 }).catch(function(){onEl.textContent="断"})}
 function say(){
 var n=(nameEl.value||"").trim()||"某人",t=(textEl.value||"").trim();
-if(!t)return;localStorage.setItem("room_name",n);
-fetch(api,{method:"POST",body:JSON.stringify({n:n,t:t}),headers:{"Title":n}}).then(function(){
-textEl.value="";setTimeout(pull,600)}).catch(function(){alert("发不出去，检查网络")})}
+if(!t)return;
+localStorage.setItem("nm_"+api,n);
+var body=JSON.stringify({n:n,t:t,k:myKey});
+fetch(api,{method:"POST",body:body}).then(function(r){
+if(!r.ok)throw 0;textEl.value="";setTimeout(pull,600);
+}).catch(function(){
+fetch(api,{method:"POST",body:body,mode:"no-cors"}).then(function(){
+textEl.value="";setTimeout(pull,1200)});
+})}
 goEl.onclick=say;
 textEl.addEventListener("keydown",function(e){if(e.key==="Enter")say()});
-pull();setInterval(pull,5000);
+tback.onclick=goPub;
+goPub();
+setInterval(pull,5000);
 </script>
 </body>
 </html>
